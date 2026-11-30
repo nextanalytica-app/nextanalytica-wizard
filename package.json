@@ -1,0 +1,48 @@
+{
+  "name": "@nextanalytica/wizard",
+  "version": "1.0.1",
+  "description": "Adds the nextanalytica tag to a JavaScript app: finds the framework, shows the change, installs the package.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://nextanalytica.app",
+  "bin": {
+    "nextanalytica-wizard": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "prepublishOnly": "npm run build && vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nextanalytica-app/nextanalytica-wizard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nextanalytica-app/nextanalytica-wizard/issues"
+  },
+  "keywords": [
+    "analytics",
+    "nextanalytica",
+    "mcp",
+    "wizard",
+    "next.js",
+    "react",
+    "vue",
+    "sveltekit",
+    "astro"
+  ]
+}
