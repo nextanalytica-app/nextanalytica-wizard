@@ -62,14 +62,16 @@ function addImport(text: string, line: string) {
 }
 
 /**
- * Inserts `what` on its own line before the line that starts with `marker`, at that line's indentation plus one step.
- * A marker in the middle of a line (a layout on one line) gives null: the line above isn't inside the markup there.
+ * Puts `what` just inside the closing tag (`</body>`): on its own line before it when the tag starts a line, at that
+ * line's indentation plus one step; on the same line, right before it, when it doesn't (create-next-app 16 writes
+ * `<body className="…">{children}</body>` on one line). Either way it lands inside the element, never above `return`.
  */
-function beforeLine(text: string, marker: RegExp, what: string) {
-  const lines = text.split("\n"), i = lines.findIndex(l => marker.test(l.trimStart()));
+function beforeClose(text: string, close: string, what: string) {
+  const lines = text.split("\n"), i = lines.findIndex(l => l.includes(close));
   if (i < 0) return null;
-  const indent = (lines[i]!.match(/^\s*/)?.[0] ?? "") + "  ";
-  lines.splice(i, 0, indent + what);
+  const line = lines[i]!;
+  if (line.trimStart().startsWith(close)) lines.splice(i, 0, (line.match(/^\s*/)?.[0] ?? "") + "  " + what);
+  else { const at = line.indexOf(close); lines[i] = line.slice(0, at) + what + line.slice(at); }
   return lines.join("\n");
 }
 
@@ -100,7 +102,7 @@ export function plan(app: App, key: string): Plan {
       const f = at(fw === "next-app" ? [...tsx("app/layout"), ...tsx("src/app/layout")] : tsx("app/root"));
       if (!f) return fail("The root layout wasn't found.");
       const a = found(f); if (a) return a;
-      const withTag = beforeLine(f.t, /^<\/body>/, `<Analytics project="${key}" />`);
+      const withTag = beforeClose(f.t, "</body>", `<Analytics project="${key}" />`);
       return done(f.f, f.t, withTag && addImport(withTag, `import { Analytics } from "${PACKAGE}/${fw === "next-app" ? "next" : "react"}";`));
     }
     case "next-pages": {

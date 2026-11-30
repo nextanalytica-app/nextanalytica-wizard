@@ -1,6 +1,6 @@
 {
   "name": "@nextanalytica/wizard",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Adds the nextanalytica tag to a JavaScript app: finds the framework, shows the change, installs the package.",
   "license": "MIT",
   "type": "module",

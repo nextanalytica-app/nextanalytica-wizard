@@ -72,10 +72,16 @@ describe("the install wizard", () => {
     expect(bare.after.split("\n").slice(0, 2)).toEqual(["'use client'", `import { Analytics } from "@nextanalytica/tag/next";`]);
   });
 
-  it("a layout on one line gets instructions, not a tag above `return` that never renders", () => {
+  it("a body on one line, as create-next-app writes it now, gets the tag inside it, before </body>", () => {
+    // create-next-app 16: <body className="…">{children}</body> on one line
+    const next16 = `export default function RootLayout({ children }: LayoutProps<"/">) {\n  return (\n    <html lang="en">\n      <body className="min-h-full flex flex-col">{children}</body>\n    </html>\n  );\n}\n`;
+    const p = after(fixture({ next: "16" }, { "app/layout.tsx": next16 }));
+    expect(p.after).toContain(`<body className="min-h-full flex flex-col">{children}<Analytics project="${KEY}" /></body>`);
+    // a whole layout on one line: still inside <body>, never above `return`
     const one = `export default function RootLayout({ children }) {\n  return (<html lang="en"><body>{children}</body></html>);\n}\n`;
-    const p = plan(fixture({ next: "15" }, { "app/layout.tsx": one }), KEY);
-    expect(p).toMatchObject({ ok: false, framework: "next-app", byHand: expect.stringContaining("inside <body>") });
+    const q = after(fixture({ next: "15" }, { "app/layout.tsx": one }));
+    expect(q.after).toContain(`<body>{children}<Analytics project="${KEY}" /></body>`);
+    expect(q.after).not.toMatch(/<Analytics[^\n]*\n\s*return/);
   });
 
   it("leaves an app that has the tag alone; says what to do by hand when a file isn't as expected; knows no framework", () => {
