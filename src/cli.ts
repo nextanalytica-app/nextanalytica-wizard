@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { agentsFound, BY_HAND, cursorConfig, FIRST_ASK } from "./agents.js";
+import { agentsFound, BY_HAND, cursorConfig, cursorHas, FIRST_ASK } from "./agents.js";
 import { check } from "./check.js";
 import { diff, installCommand, packageManager, plan, validKey, type App } from "./plan.js";
 import { listProjects, MCP_URL, signIn, tagKey, type Session } from "./signin.js";
@@ -87,11 +87,14 @@ async function connectAgents(mcpUrl: string) {
   if (!found.length) say(`No agent found on this computer. ${BY_HAND(mcpUrl)}`);
   for (const a of found) {
     const line = a.run ? [a.run[0], ...a.run[1].map(x => (x.includes("{") ? `'${x}'` : x))].join(" ") : `add nextanalytica to ~/${a.file}`;
-    if (!flag("--yes") && !(process.stdin.isTTY && /^y(es)?$/i.test(await ask(`Connect ${a.name}? It runs: ${line} [y/N] `)))) { say(`${a.name} isn't connected. To connect it: ${line}`); continue; }
+    const file = a.file ? join(homedir(), a.file) : "";
+    // an agent that has it already is left alone (VS Code has no command to ask, so it is offered every time)
+    if (a.check ? spawnSync(a.check[0], a.check[1], { stdio: "ignore", shell: win }).status === 0 : a.key === "cursor" && existsSync(file) && cursorHas(readFileSync(file, "utf8"))) { say(`${a.name} has nextanalytica already.`); continue; }
+    if (!flag("--yes") && !(process.stdin.isTTY && /^y(es)?$/i.test(await ask(`Connect ${a.name}? It runs: ${line} [y/N] `)))) { say(`To connect ${a.name}: ${line}`); continue; }
     let ok: boolean;
     if (a.run) ok = spawnSync(a.run[0], a.run[1], { stdio: "inherit", shell: win }).status === 0;
     else {
-      const file = join(homedir(), a.file!), next = cursorConfig(existsSync(file) ? readFileSync(file, "utf8") : null, mcpUrl);
+      const next = cursorConfig(existsSync(file) ? readFileSync(file, "utf8") : null, mcpUrl);
       if ((ok = next !== null)) writeFileSync(file, next);
     }
     say(ok ? `Connected ${a.name}. ${a.then}` : `${a.name} isn't connected (it may have nextanalytica already). By hand: ${line}`);

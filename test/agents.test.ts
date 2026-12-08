@@ -1,6 +1,6 @@
 /** Which agents the wizard connects and how: a command per agent, Cursor's config file, and no key in either. */
 import { describe, expect, it } from "vitest";
-import { agentsFound, cursorConfig } from "../src/agents.ts";
+import { agentsFound, cursorConfig, cursorHas } from "../src/agents.ts";
 
 const MCP = "https://mcp.nextanalytica.app/mcp";
 
@@ -21,5 +21,19 @@ describe("connecting agents", () => {
     expect(cursorConfig("{ not json", MCP)).toBeNull();
     expect(cursorConfig("[]", MCP)).toBeNull();
     expect(cursorConfig('{"mcpServers":[]}', MCP)).toBeNull();
+  });
+
+  it("knows a Cursor file that names nextanalytica already", () => {
+    expect(cursorHas(JSON.stringify({ mcpServers: { nextanalytica: { url: MCP } } }))).toBe(true);
+    expect(cursorHas(JSON.stringify({ mcpServers: { other: {} } }))).toBe(false);
+    expect(cursorHas(null)).toBe(false);
+    expect(cursorHas("not json")).toBe(false);
+  });
+
+  it("asks Claude Code and Codex by their own command whether they have it", () => {
+    const found = agentsFound(MCP, { has: () => true, cursor: true });
+    expect(found.find(a => a.key === "claude-code")!.check).toEqual(["claude", ["mcp", "get", "nextanalytica"]]);
+    expect(found.find(a => a.key === "codex")!.check).toEqual(["codex", ["mcp", "get", "nextanalytica"]]);
+    expect(found.find(a => a.key === "vscode")!.check).toBeUndefined();
   });
 });
