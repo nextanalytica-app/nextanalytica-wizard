@@ -2,6 +2,7 @@
 import { validKey } from "./plan.js";
 
 export const DEFAULT_HOST = "https://t.nextanalytica.app";
+const KEY_KNOWN = "Key known: nextanalytica knows this key. That is all this checks, not your pages and not an event. Open the site, make a test event, then ask your agent to check it with check_event.";
 const NO_REACH = "Couldn't reach nextanalytica.";
 const fail = (message: string) => ({ code: 1, message });
 
@@ -16,7 +17,7 @@ export async function check(key: string, o: { fetch?: typeof fetch; host?: strin
     if (r.status === 429) return fail("Couldn't check right now: try again in a minute.");
     if (!r.ok) return fail(NO_REACH);
     const known = ((await r.json()) as { known?: unknown } | null)?.known;
-    if (known === true) return { code: 0, message: "Installed: nextanalytica knows this key. Open the app in a browser once to see it seen." };
+    if (known === true) return { code: 0, message: KEY_KNOWN };
     if (known === false) return fail("Unknown key: copy it again from get_tag.");
     return fail(NO_REACH);
   } catch {

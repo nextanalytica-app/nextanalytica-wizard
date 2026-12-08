@@ -6,13 +6,19 @@ const KEY = "na_abc123XYZ789";
 const reply = (status: number, body = "") => (async () => new Response(body, { status })) as typeof fetch;
 
 describe("check", () => {
-  it("a known key: exit 0 and the installed message; posts { k } to /check", async () => {
+  it("a known key: exit 0 and the key-known message; posts { k } to /check", async () => {
     let seen: { url: string; init?: RequestInit } | undefined;
     const fetch = (async (url: string, init?: RequestInit) => { seen = { url, init }; return new Response('{"known":true}'); }) as unknown as typeof globalThis.fetch;
-    expect(await check(KEY, { fetch })).toEqual({ code: 0, message: "Installed: nextanalytica knows this key. Open the app in a browser once to see it seen." });
+    expect(await check(KEY, { fetch })).toEqual({ code: 0, message: "Key known: nextanalytica knows this key. That is all this checks, not your pages and not an event. Open the site, make a test event, then ask your agent to check it with check_event." });
     expect(seen?.url).toBe(`${DEFAULT_HOST}/check`);
     expect(seen?.init?.method).toBe("POST");
     expect(JSON.parse(String(seen?.init?.body))).toEqual({ k: KEY });
+  });
+  it("says nothing about the page or an event being installed", async () => {
+    const { message } = await check(KEY, { fetch: reply(200, '{"known":true}') });
+    expect(message).not.toMatch(/installed/i);
+    expect(message).toMatch(/not your pages and not an event/);
+    expect(message).toMatch(/check_event/);
   });
   it("an unknown key: exit 1", async () => {
     expect(await check(KEY, { fetch: reply(200, '{"known":false}') })).toEqual({ code: 1, message: "Unknown key: copy it again from get_tag." });

@@ -1,7 +1,7 @@
 {
   "name": "@nextanalytica/wizard",
-  "version": "1.0.3",
-  "description": "Adds the nextanalytica tag to a JavaScript app: finds the framework, shows the change, installs the package.",
+  "version": "1.1.0",
+  "description": "Sets up nextanalytica in a JavaScript app with one command: signs you in, makes the project, adds the tag and connects your agent.",
   "license": "MIT",
   "type": "module",
   "homepage": "https://nextanalytica.app",
@@ -23,9 +23,9 @@
     "prepublishOnly": "npm run build && vitest run"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "keywords": [
     "analytics",
