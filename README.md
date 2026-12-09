@@ -41,6 +41,22 @@ sign-in, and no agent is connected.
 npx -y @nextanalytica/wizard@latest na_…
 ```
 
+## An MCP server?
+
+For a server built with the official TypeScript MCP SDK, run the wizard's `mcp-analytics` command in the server's
+folder. It installs [`@nextanalytica/mcp-analytics`](https://nextanalytica.app/docs/tracking/mcp-analytics) with your
+package manager (asking first) and prints the lines to add; it never edits your source files. The lines are for a
+server that lives across requests, such as one over stdio. A server that makes a new `McpServer` for each request
+passes the request's `User-Agent` and a connection key to `track`; the command points to that part of the docs.
+
+```sh
+npx -y @nextanalytica/wizard@latest mcp-analytics
+```
+
+- `--yes` installs without asking
+- `--no-install` prints the lines only
+- `--dir <path>` runs on another folder
+
 ## Check the key
 
 Prove the key works from the terminal. This changes no file and needs no `package.json`:

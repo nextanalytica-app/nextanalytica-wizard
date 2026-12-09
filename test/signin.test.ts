@@ -79,7 +79,9 @@ describe("signing in from the terminal", () => {
 
   it("stops on Cancel, on another sign-in's code, and when nobody comes back", async () => {
     const s = server();
-    const back = (set: (to: URL, state: string) => void) => signIn({ mcpUrl: MCP, fetch: s.fetch, say: () => {}, waitMs: 50, open: s.browser((to, state) => { set(to, state); void fetch(to); }) });
+    // the browser comes back at once, so a long wait costs nothing; a short one raced a slow runner's loopback. The page's
+    // own request may be cut when the wizard stops listening: that's not what these cases test
+    const back = (set: (to: URL, state: string) => void) => signIn({ mcpUrl: MCP, fetch: s.fetch, say: () => {}, waitMs: 10_000, open: s.browser((to, state) => { set(to, state); fetch(to).catch(() => {}); }) });
     await expect(back(to => to.searchParams.set("error", "access_denied"))).rejects.toThrow("You pressed Cancel");
     await expect(back(to => { to.searchParams.set("code", "nac_1"); to.searchParams.set("state", "someone-elses"); })).rejects.toThrow("isn't the one this wizard started");
     await expect(signIn({ mcpUrl: MCP, fetch: s.fetch, say: () => {}, waitMs: 20, open: () => {} })).rejects.toThrow("Nobody signed in");
