@@ -57,6 +57,27 @@ npx -y @nextanalytica/wizard@latest mcp-analytics
 - `--no-install` prints the lines only
 - `--dir <path>` runs on another folder
 
+## AI crawlers?
+
+AI crawlers (ChatGPT, Claude, Perplexity and others) never run the tag, so a sender on your server counts them. Run
+the wizard's `crawlers` command in the app's folder. It finds the framework from `package.json` and your files
+(Next.js middleware, Express, Hono, a Vercel deployment, Cloudflare Workers and Pages), installs
+`@nextanalytica/tag` with your package manager when it is missing (asking first) and prints the exact lines for your
+framework from the tag's crawler subpaths. It never edits your source files. With a framework it doesn't know, it
+says which ones it supports and points to the
+[docs](https://nextanalytica.app/docs/tracking/ai-crawlers).
+
+```sh
+npx -y @nextanalytica/wizard@latest crawlers
+```
+
+- `--yes` installs without asking
+- `--no-install` prints the lines only
+- `--dir <path>` runs on another folder
+
+Your agent can do the same from one prompt, "add AI crawler tracking": the `crawlers` section of `get_tag` has these
+lines and this command.
+
 ## Check the key
 
 Prove the key works from the terminal. This changes no file and needs no `package.json`:

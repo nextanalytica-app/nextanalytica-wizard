@@ -10,6 +10,9 @@
  *   --mcp <url>    another MCP server to sign in to (a self-host's), with no token
  * `mcp-analytics` is for an MCP server: installs @nextanalytica/mcp-analytics and prints the lines to add; it never edits
  * your source files (--dir, --yes and --no-install work as above).
+ * `crawlers` sets up AI crawler tracking: finds the framework (Next.js, Express, Hono, Vercel, Cloudflare), installs
+ * @nextanalytica/tag if it is missing and prints the lines to add; it never edits your source files (--dir, --yes and
+ * --no-install work as above).
  * `check na_…` only asks nextanalytica whether it knows the key (no folder, no change); --api-host <url> overrides the host.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -19,8 +22,9 @@ import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { agentsFound, BY_HAND, cursorConfig, cursorHas, FIRST_ASK } from "./agents.js";
 import { check } from "./check.js";
+import { CRAWLERS_DOCS, crawlersPlan } from "./crawlers.js";
 import { MCP_PACKAGE, STATELESS_NOTE, VERSION_NOTE, mcpAnalyticsPlan, snippet } from "./mcp-analytics.js";
-import { diff, installCommand, packageManager, plan, validKey, type App } from "./plan.js";
+import { diff, installCommand, PACKAGE, packageManager, plan, validKey, type App } from "./plan.js";
 import { listProjects, MCP_URL, signIn, tagKey, type Session } from "./signin.js";
 
 const args = process.argv.slice(2);
@@ -41,6 +45,7 @@ async function main() {
     return r.code;
   }
   if (args[0] === "mcp-analytics") return mcpAnalytics();
+  if (args[0] === "crawlers") return crawlers();
   const pkgPath = join(dir, "package.json");
   if (!existsSync(pkgPath)) { say(`No package.json in ${dir}. Run this in your app's folder, or add the script line to your pages by hand.`); return 1; }
   // the token: the first word that isn't a flag or a flag's value
@@ -81,6 +86,34 @@ async function mcpAnalytics() {
   say(VERSION_NOTE);
   say(STATELESS_NOTE);
   say("Add NEXTANALYTICA_SERVER_KEY=nask_… to your server's settings: your agent makes one with make_server_key.");
+  return 0;
+}
+
+/** AI crawler tracking: installs the tag on a yes when it is missing, then prints the lines for the app's framework. Source files are never changed. */
+async function crawlers() {
+  const pkgPath = join(dir, "package.json");
+  if (!existsSync(pkgPath)) { say(`No package.json in ${dir}. Run this in your app's folder.`); return 1; }
+  const app: App = {
+    pkg: JSON.parse(readFileSync(pkgPath, "utf8")) as App["pkg"],
+    has: p => existsSync(join(dir, p)),
+    read: p => (existsSync(join(dir, p)) ? readFileSync(join(dir, p), "utf8") : null),
+    list: d => (existsSync(join(dir, d)) ? readdirSync(join(dir, d)) : []),
+  };
+  const p = crawlersPlan(app);
+  if (!p.ok) { say(p.message); return 1; }
+  say(`Found ${p.label}.`);
+  const pm = packageManager(app), [cmd, cmdArgs] = installCommand(pm);
+  if (p.install && !flag("--no-install")) {
+    if (!flag("--yes") && !(process.stdin.isTTY && /^y(es)?$/i.test(await ask(`Install ${PACKAGE}? It runs: ${cmd} ${cmdArgs.join(" ")} [y/N] `)))) {
+      say(`Nothing installed. To install it, run: ${cmd} ${cmdArgs.join(" ")}`);
+    } else {
+      const r = spawnSync(cmd, cmdArgs, { cwd: dir, stdio: "inherit", shell: process.platform === "win32" });
+      if (r.status !== 0) { say(`\nThe install didn't finish. Run it yourself: ${cmd} ${cmdArgs.join(" ")}`); return 1; }
+    }
+  }
+  say(`\nAdd these lines${p.file ? ` to ${p.file}` : ""}:\n\n${p.snippet}\n`);
+  for (const n of p.notes) say(n);
+  say(`\nUse one sender per site, or every hit counts twice. Then ask your agent to call check_setup: it names the sender once its first hit arrives, which can take hours or days.\nDocs: ${CRAWLERS_DOCS}`);
   return 0;
 }
 
