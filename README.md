@@ -1,28 +1,39 @@
 # @nextanalytica/wizard
 
-Sets up [nextanalytica](https://nextanalytica.app) in a JavaScript app with one command. Run it in the app's folder:
+Sets up [nextanalytica](https://nextanalytica.app) with one command. Run it in your app's folder (or any folder):
+
+```sh
+curl -fsSL https://nextanalytica.app/install.sh | sh
+```
+
+That checks for Node.js 18 or newer and runs this wizard. It adds nothing to your PATH and edits no shell file. Or run the wizard yourself, the same thing:
 
 ```sh
 npx -y @nextanalytica/wizard@latest
 ```
 
-It does four things, in order:
+It also installs as `nextanalytica`. It does these things, in order:
 
 1. Opens your browser to sign in to nextanalytica. A new email gets an account.
-2. Makes a project named after your app, or lets you pick one you already have.
-3. Finds the framework (Next.js, React, Remix and React Router, Vue, Nuxt, SvelteKit, Astro, Gatsby) and the package
-   manager (from the lockfile), shows the change to one file, and on a yes writes it and installs `@nextanalytica/tag`.
-   When a file doesn't look as expected it says what to add by hand instead.
+2. Makes a project named after your app or folder, or lets you pick one you already have.
+3. In a JavaScript app (a `package.json`): finds the framework (Next.js, React, Remix and React Router, Vue, Nuxt,
+   SvelteKit, Astro, Gatsby) and the package manager (from the lockfile), shows the change to one file, and on a yes
+   writes it and installs `@nextanalytica/tag`. When a file doesn't look as expected it says what to add by hand
+   instead. In any other folder it adds no tag and changes nothing unless you take the skills.
 4. Connects the agents it finds on your computer to the nextanalytica MCP server, asking before each: Claude Code,
    Codex and VS Code by their own command, Cursor by `~/.cursor/mcp.json`. For any other agent it prints the address
    to add.
+5. Offers to install two skills for your agent, `nextanalytica-setup` (adds the tag for any stack and proves the
+   first visit arrives) and `nextanalytica-ask` (answers from your data), with
+   `npx -y skills add https://nextanalytica.app/skills`.
 
-Then it says what to ask your agent first.
+Then it says what to ask your agent: in a folder with no `package.json`, to set up nextanalytica for the project it made.
 
 The sign-in is kept in memory only and ended as soon as the wizard has your project's token. No key is written to
 your agent's settings: each agent signs in by itself.
 
-- `--yes` applies the change and connects the agents without asking
+- `--yes` applies the change and connects the agents without asking (it does not install the skills: they write into the folder)
+- `--skills` installs the skills without asking
 - `--no-install` changes the file only
 - `--dir <path>` runs on another folder
 - `--mcp <url>` signs in to another nextanalytica server (a self-host's)

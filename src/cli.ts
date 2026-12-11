@@ -13,6 +13,10 @@
  * `crawlers` sets up AI crawler tracking: finds the framework (Next.js, Express, Hono, Vercel, Cloudflare), installs
  * @nextanalytica/tag if it is missing and prints the lines to add; it never edits your source files (--dir, --yes and
  * --no-install work as above).
+ * With no `package.json` it adds no tag and writes no file of its own: signs in, makes the project, connects the agents
+ * and offers the skills (which write into the folder when taken), then says to ask the agent "set up nextanalytica" (the
+ * skills do the rest for any stack).
+ *   --skills       install the skills without asking (a yes by flag; --yes alone doesn't, they write into the folder)
  * `check na_…` only asks nextanalytica whether it knows the key (no folder, no change); --api-host <url> overrides the host.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -25,6 +29,7 @@ import { check } from "./check.js";
 import { CRAWLERS_DOCS, crawlersPlan } from "./crawlers.js";
 import { MCP_PACKAGE, STATELESS_NOTE, VERSION_NOTE, mcpAnalyticsPlan, snippet } from "./mcp-analytics.js";
 import { diff, installCommand, PACKAGE, packageManager, plan, validKey, type App } from "./plan.js";
+import { chooseMode, setupAnyNext, skillsCommand, tokenOf, wantsSkills } from "./mode.js";
 import { listProjects, MCP_URL, signIn, tagKey, type Session } from "./signin.js";
 
 const args = process.argv.slice(2);
@@ -39,32 +44,59 @@ async function ask(q: string) {
 }
 
 async function main() {
-  if (args[0] === "check") {
+  const pkgPath = join(dir, "package.json");
+  const mode = chooseMode(args, existsSync(pkgPath));
+  if (mode === "check") {
     const r = await check(args.slice(1).find((a, i) => !a.startsWith("--") && args[i] !== "--api-host") ?? "", { host: opt("--api-host") });
     say(r.message);
     return r.code;
   }
-  if (args[0] === "mcp-analytics") return mcpAnalytics();
-  if (args[0] === "crawlers") return crawlers();
-  const pkgPath = join(dir, "package.json");
+  if (mode === "mcp-analytics") return mcpAnalytics();
+  if (mode === "crawlers") return crawlers();
+  const mcpUrl = opt("--mcp") ?? MCP_URL;
+  if (mode === "setup-any") return setupAny(mcpUrl);
   if (!existsSync(pkgPath)) { say(`No package.json in ${dir}. Run this in your app's folder, or add the script line to your pages by hand.`); return 1; }
-  // the token: the first word that isn't a flag or a flag's value
-  const positional = args.filter((a, i) => !a.startsWith("--") && !["--dir", "--project", "--mcp"].includes(args[i - 1] ?? ""));
-  const key = opt("--project") ?? positional[0] ?? "";
   const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as App["pkg"] & { name?: unknown };
-  if (key) {
+  if (mode === "tag-key") {
+    const key = tokenOf(args);
     if (!validKey(key)) { say("That isn't a project token. It starts with na_ and is in nextanalytica, under Tracking."); return 1; }
     return addTag(pkg, key, "the same command with --yes");
   }
   // no token: sign in, take the project's key, and let the access go before anything else happens
-  const mcpUrl = opt("--mcp") ?? MCP_URL;
   const session = await signIn({ mcpUrl, say, open: openBrowser, paste: process.stdin.isTTY ? pasted : undefined });
   let signedKey: string;
-  try { signedKey = await projectKey(session, typeof pkg.name === "string" && pkg.name ? pkg.name.replace(/^@[^/]+\//, "") : basename(dir)); } finally { await session.revoke(); }
+  try { signedKey = (await projectKey(session, typeof pkg.name === "string" && pkg.name ? pkg.name.replace(/^@[^/]+\//, "") : basename(dir))).key; } finally { await session.revoke(); }
   say(`Signed in. Your project's token is ${signedKey}.\n`);
   const code = await addTag(pkg, signedKey, `npx -y @nextanalytica/wizard@latest ${signedKey} --yes`);
   await connectAgents(mcpUrl);
+  await offerSkills();
+  say(`\n${FIRST_ASK}`);
   return code;
+}
+
+/** A folder with no package.json (any stack, or none yet): sign in, the project, the agents and the skills; no tag, no file of its own. */
+async function setupAny(mcpUrl: string) {
+  if (!existsSync(dir)) { say(`There is no folder ${dir}.`); return 1; }
+  const session = await signIn({ mcpUrl, say, open: openBrowser, paste: process.stdin.isTTY ? pasted : undefined });
+  let project: string;
+  try { project = (await projectKey(session, basename(dir) || "my-site")).name; } finally { await session.revoke(); }
+  say(`Signed in. Your project is ${project}.`);
+  await connectAgents(mcpUrl);
+  const skills = await offerSkills();
+  say(`\n${setupAnyNext(project, skills)}`);
+  return 0;
+}
+
+/** The two skills, through the skills command, on a yes (--skills says it): it writes into the folder, so --yes alone doesn't. True when they were installed. */
+async function offerSkills() {
+  const [cmd, cmdArgs] = skillsCommand(flag("--skills")), line = `${cmd} ${cmdArgs.join(" ")}`;
+  say();
+  const tty = !!process.stdin.isTTY, skills = flag("--skills"), yes = flag("--yes");
+  const answer = !skills && tty && !yes ? await ask(`Install the nextanalytica skills? They teach your agent to set up the tag and to answer from your data. It runs: ${line} [y/N] `) : "";
+  if (!wantsSkills({ skills, yes, tty, answer })) { say(`To install the skills, run: ${line}`); return false; }
+  const r = spawnSync(cmd, cmdArgs, { cwd: dir, stdio: "inherit", shell: process.platform === "win32" });
+  if (r.status !== 0) { say(`\nThe skills didn't install. Run it yourself: ${line}`); return false; }
+  return true;
 }
 
 /** The MCP server's analytics: installs the package on a yes, then prints the lines to add. Source files are never changed. */
@@ -127,15 +159,15 @@ async function pasted(signal: AbortSignal) {
   try { return await rl.question("", { signal }); } finally { rl.close(); }
 }
 
-/** One of the person's projects when they pick it; otherwise a project named after the app (the same name, the same project). */
-async function projectKey(s: Session, name: string) {
+/** One of the person's projects when they pick it; otherwise a project named after the app (the same name, the same project). Its key and name. */
+async function projectKey(s: Session, name: string): Promise<{ key: string; name: string }> {
   const mine = flag("--yes") || !process.stdin.isTTY ? [] : await listProjects(s);
   if (mine.length) {
     say(`Your projects:\n${mine.map((p, i) => `  ${i + 1}) ${p.project}`).join("\n")}\n  0) a new project, ${name}`);
     const n = Number(await ask(`Which one? [0-${mine.length}] `));
-    if (Number.isInteger(n) && n >= 1 && n <= mine.length) return tagKey(s, { id: mine[n - 1]!.id });
+    if (Number.isInteger(n) && n >= 1 && n <= mine.length) return { key: await tagKey(s, { id: mine[n - 1]!.id }), name: mine[n - 1]!.project };
   }
-  return tagKey(s, { name });
+  return { key: await tagKey(s, { name }), name };
 }
 
 /** Each agent found on this computer, on a yes: its own command, or its config file. No key is written anywhere. */
@@ -158,7 +190,6 @@ async function connectAgents(mcpUrl: string) {
     }
     say(ok ? `Connected ${a.name}. ${a.then}` : `${a.name} isn't connected (it may have nextanalytica already). By hand: ${line}`);
   }
-  say(`\n${FIRST_ASK}`);
 }
 
 /** Adds the tag with this key: the change to one file, shown first; `again` is what to run to apply it after a no. */
